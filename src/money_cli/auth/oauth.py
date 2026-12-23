@@ -291,7 +291,7 @@ def revoke_token(server_url: str) -> None:
     if not tokens:
         return
 
-    access_token, _, _ = tokens
+    access_token, refresh_token, _ = tokens
     creds = get_client_credentials()
     if not creds:
         return
@@ -300,13 +300,16 @@ def revoke_token(server_url: str) -> None:
 
     try:
         with httpx.Client(timeout=10) as client:
-            client.post(
-                f"{server_url}/revoke",
-                data={
-                    "token": access_token,
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                },
-            )
+            # The refresh token goes first: it lives for weeks, and an expired access token revokes nothing.
+            for token, hint in ((refresh_token, "refresh_token"), (access_token, "access_token")):
+                client.post(
+                    f"{server_url}/revoke",
+                    data={
+                        "token": token,
+                        "token_type_hint": hint,
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                    },
+                )
     except httpx.HTTPError:
         pass  # best-effort
